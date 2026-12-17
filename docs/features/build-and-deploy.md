@@ -27,6 +27,39 @@ See `docs/usertest.md` for manual testing checklist.
 
 **Local dev auto-deploy**: `esbuild.config.mjs` copies `main.js`/`manifest.json`/`styles.css` to the vault plugin folder(s) listed in the gitignored `deploy.local.json` (or `AIORG_DEPLOY_TARGETS`, `;`-separated) after every build (`npm run dev`/`build:quick`/`build`). Each target is parent-guarded (skipped silently on machines/CI without that path). The manual steps below remain a fallback / for other machines. **Auto-deploy is skipped in a linked git worktree (fail closed if git cannot be read; set `AIORG_DEPLOY_FROM_WORKTREE=1` for a deliberate test deploy; `scripts/deployGuard.mjs`). **Users are not served from this step** — they get releases from the community store (see Version Management → Releasing).
 
+**Explicit multi-vault deploy**: copy
+`ai-organiser-deploy.example.json` to the gitignored
+`ai-organiser-deploy.local.json`, then enable the vault roots required on the
+current machine. The config references `ai-organiser-deploy.schema.json` for
+editor validation:
+
+```json
+{
+  "$schema": "./ai-organiser-deploy.schema.json",
+  "backup": true,
+  "vaults": [
+    {
+      "name": "Development Vault",
+      "path": "D:/Vaults/Development Vault",
+      "enabled": true
+    }
+  ]
+}
+```
+
+`npm run deploy:vault -- --dry-run` builds and reports the changed files without
+writing to a vault. `npm run deploy:vault` performs the build and deploy, while
+`--skip-build` deploys existing `main.js`, `manifest.json` and `styles.css`.
+The explicit command sets `AIORG_SKIP_AUTO_DEPLOY=1` while building, so the
+legacy auto-deploy path cannot write to a different set of vaults first.
+
+The deployer derives the destination from `manifest.json`:
+`<vault>/.obsidian/plugins/<manifest.id>/`. It rejects invalid or overlapping
+destinations and symlinks, copies only hash-changed release files, stages each
+write, keeps old files under `.ai-organiser-backups/<deployment-id>/`, and
+rolls back all completed writes if a later file fails. After a successful
+deployment it asks the running Obsidian app to reload the plugin.
+
 **Always verify deployment after building.** Stale builds in the Obsidian vault cause confusion when changes appear not to work.
 
 ### Deploy Path

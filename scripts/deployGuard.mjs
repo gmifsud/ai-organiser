@@ -11,6 +11,9 @@ import path from "node:path";
  * @returns {{ deploy: boolean, reason: string }}
  */
 export function decideDeploy(gitDir, commonDir, env = {}) {
+	if (env.AIORG_SKIP_AUTO_DEPLOY === "1") {
+		return { deploy: false, reason: "explicit vault deploy owns the deployment" };
+	}
 	if (!gitDir || !commonDir) {
 		return { deploy: false, reason: "git state could not be read (fail closed)" };
 	}
